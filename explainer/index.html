@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upwork Prospect Scraper Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise operations walkthrough, a run you can watch.
+   IDEA: a mission-control replay: route map on the left, live screen in the middle, the ledger filling at the bottom.
+   PICTURE: the flowchart lights up step by step while the stage acts out each branch.
+   COLOUR and TYPE: deep sea ground, sky for "kept", signal pink for "dropped / private"; Hanken Grotesk 300 large.
+   LAYOUT: three strips on one axis: title+controls, map+stage (tallest), sheet. */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--bg3:#143a63;--ink:#fff;--mute:#9fb6cf;--sky:#8fd3ff;--pink:#ff5c8a;--line:#24507e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h2{font-weight:600;font-size:22px;margin:0 0 12px}
+p.lede{color:var(--mute);max-width:70ch;margin:0}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+button{font:inherit;color:var(--ink);background:var(--bg3);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--sky)}button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button.main{background:var(--sky);color:#0a2540;font-weight:700;border:0}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.bar{height:4px;background:var(--bg3);border-radius:2px;margin-top:14px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--sky)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}.chips button{flex:none;min-height:34px;font-size:13px;padding:0 10px;color:var(--mute)}
+.chips button.on{color:#0a2540;background:var(--sky);border-color:var(--sky)}
+.grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.map{order:2}}
+.map{background:var(--bg2);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.row{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.row.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.n{font-size:13px;line-height:1.3;padding:8px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mute);transition:.35s;position:relative}
+.n.done{color:var(--ink);border-color:#2f6a9f}.n.done::after{content:"";position:absolute;right:8px;top:50%;width:6px;height:6px;border-radius:50%;background:var(--sky);transform:translateY(-50%)}
+.n.on{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600;box-shadow:0 0 0 4px rgba(143,211,255,.18)}
+.n.p.on{background:var(--pink);border-color:var(--pink);box-shadow:0 0 0 4px rgba(255,92,138,.2)}
+.arrow{height:8px;width:2px;background:var(--line);margin:-4px auto}
+.stage{background:var(--bg2);border-radius:16px;padding:clamp(16px,2.4vw,28px);min-height:470px;display:flex;flex-direction:column}
+.stage .k{font-size:13px;color:var(--sky)}.stage h3{font-weight:300;font-size:clamp(24px,3vw,34px);line-height:1.1;margin:2px 0 8px}
+.cap{color:var(--mute);margin:0 0 16px;max-width:70ch}
+.scene{flex:1;display:flex;flex-direction:column;gap:10px}
+.in{opacity:0;transform:translateY(8px);animation:up .5s ease forwards;animation-delay:var(--d,0s)}
+@keyframes up{to{opacity:1;transform:none}}
+.card{background:var(--bg3);border-radius:10px;padding:10px 14px;border:1px solid transparent}
+.card.ok{border-color:var(--sky)}.card.no{border-color:var(--pink);opacity:.75}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--sky);color:#0a2540;white-space:nowrap}.tag.pk{background:var(--pink);color:#fff}.tag.gh{background:transparent;border:1px solid var(--mute);color:var(--mute)}
+.flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{justify-content:space-between}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.small{font-size:13px;color:var(--mute)}
+mark{background:rgba(255,92,138,.25);color:#fff;border-bottom:2px solid var(--pink);padding:0 2px}
+mark.s{background:rgba(143,211,255,.2);border-color:var(--sky)}
+s{color:var(--mute)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:-1px}.tabs span{flex:none;font-size:13px;padding:8px 14px;border-radius:8px 8px 0 0;background:var(--bg2);color:var(--mute)}.tabs span.on{background:#fff;color:#0a2540;font-weight:600}
+.sheet{background:#fff;color:#10223a;border-radius:0 10px 10px 10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e3e9f0;vertical-align:top}
+th{background:#eef4fa;font-weight:600;white-space:nowrap}
+tr.new td{animation:flash 1.6s ease}@keyframes flash{0%{background:#ffd6e2}100%{background:transparent}}
+td .tag{font-size:11px}.empty td{color:#7a8ba0;text-align:center;padding:22px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.notes div{background:var(--bg2);border-radius:14px;padding:18px}.notes ul,.notes ol{margin:0;padding-left:20px}.notes li{margin:6px 0;color:#d8e4f0}
+.foot{color:var(--mute);font-size:13px;margin-top:8px}
+@media(prefers-reduced-motion:reduce){.in{animation:none;opacity:1;transform:none}tr.new td{animation:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:#5b6e85}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<section class="band"><div class="wrap">
+<h1>How the Upwork prospect scraper will run, freelancer by freelancer</h1>
+<p class="lede">A two-minute replay of one full run: keywords in, qualified freelancers, their post-2022 jobs, every private and public branch, and the client names and companies landing in one sheet that keeps growing.</p>
+<div class="ctrl">
+<button class="main" id="play">Play</button><button id="prev">Previous step</button><button id="next">Next step</button><button id="restart">Restart</button>
+<span class="time" id="time">0:00 / 2:05</span>
+</div>
+<div class="bar"><i id="prog"></i></div>
+<div class="chips" id="chips"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid">
+<aside class="map" id="map" aria-label="Flowchart">
+<div class="row"><div class="n" data-s="0">1. Keywords or search URL</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="1">2. Compare and merge searches</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="2">3. Collect freelancers ($2k+, 3+ jobs)</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="3">4. ICP check, skip already processed</div></div><div class="arrow"></div>
+<div class="row two"><div class="n" data-s="4">Completed jobs</div><div class="n" data-s="4">In-progress jobs</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="4">5. Keep jobs started 2022 or later</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="5">6. Open job: public or private?</div></div><div class="arrow"></div>
+<div class="row two"><div class="n" data-s="6">Public: job post and client profile</div><div class="n p" data-s="8">Private: title and reviews</div></div>
+<div class="row two"><div class="n" data-s="7">Client's other jobs, all at once</div><div class="n p" data-s="9">Consultation feedback method</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="10">7. Reasoned guess, with confidence</div></div><div class="arrow"></div>
+<div class="row"><div class="n" data-s="11">8. Write to sheet, save checkpoint, next freelancer</div></div>
+</aside>
+<div class="stage" aria-live="polite">
+<div class="k" id="sk"></div><h3 id="st"></h3><p class="cap" id="sc"></p>
+<div class="scene" id="scene"></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>The one master sheet, updated every run</h2>
+<div class="tabs" id="tabs"><span class="on">Prospects</span><span>Clients</span><span>Jobs</span><span>Freelancers</span><span>Unresolved</span><span>Run log</span></div>
+<div class="sheet"><table class="stack"><thead><tr><th>Client name</th><th>Company</th><th>Who to reach</th><th>Company found via</th><th>Name found via</th><th>Confidence</th><th>From freelancer / job</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="foot">Sample data, fictional names. Each row links back to the Upwork job and freelancer it came from; one client found through several freelancers stays one row.</p>
+</div></section>
+
+<section class="band"><div class="wrap notes">
+<div><h2>How I'd build it</h2><ul>
+<li><b>Driver:</b> your own logged-in Chrome through the Claude extension, at human pace (a few pages a minute, random pauses). Upwork blocks headless bots and Cloudflare-checks fast traffic, so a hidden server-side scraper would get the account flagged.</li>
+<li><b>Freelancer search:</b> the connected Upwork tool (find freelancers) can return search results directly, which saves the riskiest browsing. Job pages, client history and consultations still need the browser.</li>
+<li><b>Memory:</b> a state file with every freelancer, job and client already seen, plus a cursor. Each "run" resumes from the cursor and never re-adds someone unless you say "search freelancers again".</li>
+<li><b>Output:</b> one Google Sheet as the source of truth (tabs above), then a live dashboard reading it: counts by method, confidence, keyword and freelancer.</li>
+</ul></div>
+<div><h2>Rules the scraper follows</h2><ul>
+<li>Every name or company carries the method and the exact evidence (title text, review quote, consultation entry) so you can check it in one click.</li>
+<li>Guesses are labelled <b>Inferred</b> with a confidence score and never mixed with confirmed finds.</li>
+<li>Pre-2022 jobs are skipped but counted in the run log, so you can see what was left out.</li>
+<li>Jobs where nothing is found go to <b>Unresolved</b> rather than being dropped, so a later pass can retry them.</li>
+<li>When it stops (done, your stop, or limits), it saves the checkpoint and sends you a summary.</li>
+</ul></div>
+<div><h2>Worth knowing first</h2><ul>
+<li>Upwork's terms forbid scraping and using the site to take clients off-platform. Running this on your main account risks suspension; a separate research account is safer.</li>
+<li>Client names are personal data. Keep the list to business contacts and honour opt-outs when you reach out.</li>
+<li>Some data (client history on private jobs, full feedback) only loads when signed in, and Upwork changes its page layout often, so selectors will need upkeep.</li>
+</ul></div>
+</div></section>
+
+<script>
+{
+const D=[
+{k:"Step 1 · Input",t:"You hand over keywords or a search URL",c:"Each keyword becomes an Upwork talent search. A pasted URL keeps your own filters.",dur:9,h:()=>`
+<div class="flex">${["copywriter","content writer","SEO writer","B2B SaaS copywriter","B2B tech copywriter","B2B tech content writer"].map((x,i)=>`<span class="card in" style="--d:${i*.35}s">${x}</span>`).join('')}</div>
+<div class="card in" style="--d:2.4s"><span class="small">or a URL</span><br><code>upwork.com/nx/search/talent/?q=b2b%20saas%20copywriter&amp;…</code></div>
+<div class="card in" style="--d:3.6s">Base filters added to every search: <b>earned $2k+</b>, <b>3+ jobs</b>, job success shown, profile active.</div>`},
+{k:"Step 2 · Compare searches",t:"Overlap is measured, then merged",c:"The same writer often appears under several keywords. They are counted once and tagged with every keyword that found them.",dur:9,h:()=>`
+<div class="sheet in" style="border-radius:10px"><table><thead><tr><th>Search</th><th class="num">Results</th><th class="num">New</th><th class="num">Overlap</th></tr></thead><tbody>
+${[["B2B SaaS copywriter",412,412,"0%"],["B2B tech copywriter",380,141,"63%"],["B2B tech content writer",455,190,"58%"],["SEO writer",1200,880,"27%"]].map((r,i)=>`<tr class="in" style="--d:${.5+i*.6}s"><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('')}
+</tbody></table></div>
+<div class="card ok in" style="--d:3.4s">Unique freelancers queued: <b>1,623</b> <span class="small">· illustrative counts</span></div>`},
+{k:"Step 3 · Collect freelancers",t:"Only proven earners stay",c:"Search cards are read fast: total earned, number of jobs, niche. Anyone under $2,000 or under 3 jobs is dropped.",dur:11,h:()=>`
+<div class="cols">${[["Maya R.","B2B SaaS copywriter","$18k+","27 jobs",1],["Tom W.","Content writer","$800","2 jobs",0],["Aisha K.","Tech content writer","$6k+","9 jobs",1],["Leo P.","SEO writer","$2k+","1 job",0],["Nadia S.","B2B tech copywriter","$40k+","52 jobs",1],["Chris D.","Copywriter","$3k+","4 jobs",1]].map((f,i)=>`<div class="card ${f[4]?'ok':'no'} in" style="--d:${i*.55}s"><div class="flex sp"><b>${f[0]}</b><span class="tag ${f[4]?'':'pk'}">${f[4]?'keep':'drop'}</span></div><div class="small">${f[1]}</div><div>${f[4]?f[2]:'<s>'+f[2]+'</s>'} · ${f[4]?f[3]:'<s>'+f[3]+'</s>'}</div></div>`).join('')}</div>`},
+{k:"Step 4 · ICP check",t:"Open the profile, test it against your ICP",c:"The scraper opens each kept profile. Anyone already processed in an earlier run is skipped straight away.",dur:10,h:()=>`
+<div class="cols"><div class="card ok in"><b>Maya R.</b> · B2B SaaS copywriter<div class="small">$18k+ earned · 27 jobs · 98% job success</div>
+${["Writes for B2B / SaaS / tech clients","Earned $2,000 or more","3 or more completed jobs","Has work after 2022"].map((x,i)=>`<div class="in" style="--d:${.6+i*.6}s">✓ ${x}</div>`).join('')}</div>
+<div class="card in" style="--d:3.4s"><b>Checkpoint memory</b><div class="small">freelancers done: 14 · jobs seen: 211 · clients: 63</div><div class="in" style="--d:4.2s">Nadia S. → <span class="tag gh">already done, skip</span></div><div class="in" style="--d:4.8s">Maya R. → <span class="tag">new, process</span></div></div></div>`},
+{k:"Step 5 · Work history",t:"Split into completed and in progress, keep 2022 onward",c:"Both lists are read. Any job that started before 2022 is left out of the deep dive.",dur:11,h:()=>{const J=(a)=>a.map((j,i)=>`<div class="card ${j[2]?'':'no'} in" style="--d:${i*.5}s"><div class="flex sp"><span>${j[2]?j[0]:'<s>'+j[0]+'</s>'}</span><span class="small" style="white-space:nowrap">${j[1]}</span></div></div>`).join('');return `<div class="cols"><div><b>Completed</b>${J([["SaaS onboarding emails","Mar 2024",1],["Website copy for Northwind blog","Aug 2023",1],["Whitepaper, cybersecurity","Jan 2022",1],["Product descriptions","Jun 2021",0]])}</div><div><b>In progress</b>${J([["Ongoing B2B blog retainer","Feb 2025",1],["Case studies for Lumen Robotics","Oct 2024",1],["LinkedIn ghostwriting","Nov 2021",0]])}</div></div><div class="card in" style="--d:3.6s">5 jobs qualify · 2 dropped as pre-2022</div>`}},
+{k:"Step 6 · Open each job",t:"Every job takes one of two branches",c:"Clicking a job either opens the full post or shows \"This job is private\". Both completed and in-progress jobs go through this fork.",dur:8,h:()=>`
+<div class="cols"><div class="card ok in" style="--d:.4s"><span class="tag">Public</span><h3 style="font-size:22px">Job post opens</h3>Title, description, client location, spend, hires and the client's full history are readable.</div>
+<div class="card no in" style="--d:1.2s;opacity:1"><span class="tag pk">Private</span><h3 style="font-size:22px">"This job is private"</h3>Only the title, dates and the reviews on the freelancer's profile are visible.</div></div>`},
+{k:"Public branch · A",t:"Read the job post and the client profile",c:"Description, title and client details are captured, and any company or person names in them are flagged.",dur:12,h:()=>`
+<div class="cols"><div class="card in"><b>Website copy for <mark>Northwind</mark> blog</b><p class="small" style="margin:6px 0 0">We're a Series A analytics startup relaunching our blog. You'll work with our head of content, <mark class="s">Sarah</mark>, on 6 posts a month…</p></div>
+<div class="card in" style="--d:1s"><b>About the client</b>${[["Location","Austin, United States"],["Spent","$48k on 31 hires"],["Industry","Tech and IT · 10 to 99 staff"],["Member since","May 2019"]].map((r,i)=>`<div class="flex sp in" style="--d:${1.4+i*.4}s"><span class="small">${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div></div>
+<div class="card ok in" style="--d:3.6s">Company candidate: <b>Northwind</b> (from title) · person candidate: <b>Sarah</b> (from description)</div>`},
+{k:"Public branch · B",t:"Open all of the client's past jobs at once",c:"Every job in the client's history, public or private, opens in parallel. Titles, descriptions and reviews in both directions are searched for names.",dur:12,h:()=>`
+<div class="cols">${[["Blog editor for Northwind Analytics","company",1],["SEO audit","",0],["Webinar landing page","",0],["Sales deck rewrite, Northwind","company",1],["Data viz freelancer","",0],["Review: \"Sarah Lin was a fantastic client\"","name",1]].map((j,i)=>`<div class="card ${j[2]?'ok':''} in" style="--d:${i*.25}s"><div class="small">tab ${i+1}</div>${j[0]} ${j[1]?`<span class="tag">${j[1]}</span>`:''}</div>`).join('')}</div>
+<div class="card ok in" style="--d:2.6s">Confirmed: <b>Sarah Lin</b> at <b>Northwind Analytics</b> → added to the sheet</div>`},
+{k:"Private branch · A",t:"Look in the title and the reviews",c:"For a private job, the title, the client's review of the freelancer and the freelancer's review of the client are the only clues.",dur:11,h:()=>`
+<div class="card in"><span class="tag pk">Private</span> Case studies for <mark>Lumen Robotics</mark> <span class="small">· in progress since Oct 2024</span></div>
+<div class="card in" style="--d:1.2s"><span class="small">Client's review of Maya</span><br>"Maya nailed our tone. Will hire again."</div>
+<div class="card in" style="--d:2.2s"><span class="small">Maya's review of the client</span><br>"Thanks <mark class="s">Daniel</mark>, the Lumen team was great to work with."</div>
+<div class="card ok in" style="--d:3.4s">Company: <b>Lumen Robotics</b> (title) · first name: <b>Daniel</b> (review) · surname still missing → try consultations</div>`},
+{k:"Private branch · B",t:"The consultation feedback method",c:"If the freelancer offers consultations, the feedback under \"All projects\" often shows the client's full name next to the project title.",dur:12,h:()=>`
+<div class="flex">${["Profile","Consultations","All projects","Scroll to feedback","Show more"].map((x,i)=>`<span class="card in" style="--d:${i*.5}s">${i+1}. ${x}</span>`).join('')}</div>
+<div class="card in" style="--d:2.8s"><div class="flex sp"><b>Case studies for Lumen Robotics</b><span class="small">Oct 2024</span></div><div>★★★★★ "Clear, fast, on brand." · <mark class="s">Daniel Ortiz</mark></div></div>
+<div class="card in" style="--d:3.6s"><div class="flex sp"><b>Pricing page copy</b><span class="small">Jul 2024</span></div><div>★★★★★ "Great results." · <mark class="s">Priya Kapoor</mark></div></div>
+<div class="card ok in" style="--d:4.6s">Job title matched → <b>Daniel Ortiz</b>, Lumen Robotics · Pricing page copy kept as a new lead under <b>Priya Kapoor</b> (company still unknown)</div>`},
+{k:"Last resort",t:"A reasoned guess, clearly marked",c:"When nothing names the client, the scraper reasons over every clue and proposes the most likely company, with its confidence and the evidence behind it.",dur:9,h:()=>`
+<div class="cols"><div class="card in"><b>Clues</b>${["Fintech, payments API, 50 to 99 staff","Based in Toronto, member since 2020","Wants copy for a \"PCI-compliant checkout SDK\"","Spent $120k, hires developers in Kotlin"].map((x,i)=>`<div class="small in" style="--d:${.4+i*.5}s">· ${x}</div>`).join('')}</div>
+<div class="card in" style="--d:2.6s"><b>Best match</b><div>Paylane (fictional example)</div><div class="flex" style="margin-top:6px"><span class="tag pk">Inferred</span><span class="tag gh">confidence 60%</span></div><div class="small">Verify before outreach</div></div></div>`},
+{k:"Step 8 · Save and continue",t:"Write the rows, save the checkpoint, next freelancer",c:"New clients are added or merged into the one sheet. The cursor moves on, and when the run ends you get a summary and a reminder.",dur:11,h:()=>`
+<div class="card ok in">Maya R. finished · 5 jobs · 4 prospects · 1 unresolved</div>
+<div class="card in" style="--d:1s">Checkpoint saved: freelancer 15 of 1,623</div>
+<div class="card in" style="--d:2s">Next: <b>Aisha K.</b> → back to step 4</div>
+<div class="card in" style="--d:3.2s">Run ends when you say stop, the list is done or limits are reached → summary sent to you: new prospects, by method, what's unresolved.</div>`}
+];
+const R=[
+{s:7,v:["Sarah Lin","Northwind Analytics","Sarah Lin, head of content","Client's job titles","Review from freelancer",'<span class="tag">Confirmed</span>',"Maya R. / Website copy for Northwind blog"]},
+{s:9,v:["Daniel Ortiz","Lumen Robotics","Daniel Ortiz","Private job title","Consultation feedback",'<span class="tag">Confirmed</span>',"Maya R. / Case studies for Lumen Robotics"]},
+{s:9,v:["Priya Kapoor","","Priya Kapoor (find company)","","Consultation feedback",'<span class="tag gh">Partial</span>',"Maya R. / Pricing page copy"]},
+{s:10,v:["","Paylane","Head of marketing (to find)","Inferred from client profile","",'<span class="tag pk">Inferred 60%</span>',"Maya R. / Checkout SDK docs"]}
+];
+const CH=['Input','Compare searches','Collect freelancers','ICP check','Work history','Public or private','Public: job and client','Public: client history','Private: title and reviews','Private: consultations','Reasoned guess','Save and continue'];
+const tot=D.reduce((a,b)=>a+b.dur,0);let cur=0,el=0,playing=false,last=0,rowsShown=-1;
+const $=id=>document.getElementById(id);
+$('chips').innerHTML=D.map((d,i)=>`<button data-i="${i}">${i+1}. ${CH[i]}</button>`).join('');
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+$('time').textContent='0:00 / '+fmt(tot);
+function start(i){let t=0;for(let j=0;j<i;j++)t+=D[j].dur;return t}
+function rows(){const vis=R.filter(r=>r.s<=cur);const b=$('rows');
+ if(!vis.length){b.innerHTML='<tr class="empty"><td colspan="7">Rows appear here as clients are found</td></tr>';rowsShown=0;return}
+ b.innerHTML=vis.map((r,i)=>`<tr class="${i>=rowsShown&&rowsShown>=0?'new':''}">${r.v.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');rowsShown=vis.length}
+function show(i){cur=i;const d=D[i];$('sk').textContent=d.k;$('st').textContent=d.t;$('sc').textContent=d.c;$('scene').innerHTML=d.h();
+ document.querySelectorAll('#chips button').forEach((b,j)=>{b.classList.toggle('on',j===i)});
+ document.querySelector('#chips .on')?.scrollIntoView({block:'nearest',inline:'nearest'});
+ document.querySelectorAll('#map .n').forEach(n=>{const s=+n.dataset.s;n.classList.toggle('on',s===i);n.classList.toggle('done',s<i)});
+ rows()}
+function jump(i){i=Math.max(0,Math.min(D.length-1,i));el=start(i);if(i<cur)rowsShown=-1;show(i);paint()}
+function paint(){$('prog').style.width=(el/tot*100)+'%';$('time').textContent=fmt(el)+' / '+fmt(tot)}
+function tick(ts){if(!playing)return;const dt=last?(ts-last)/1000:0;last=ts;el+=dt;
+ if(el>=tot){el=tot;playing=false;$('play').textContent='Replay';paint();return}
+ let i=0,acc=0;while(i<D.length-1&&el>=acc+D[i].dur){acc+=D[i].dur;i++}
+ if(i!==cur)show(i);paint();requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(el>=tot){el=0;rowsShown=-1;show(0)}playing=!playing;$('play').textContent=playing?'Pause':'Play';last=0;if(playing)requestAnimationFrame(tick)};
+$('next').onclick=()=>jump(cur+1);$('prev').onclick=()=>jump(cur-1);
+$('restart').onclick=()=>{rowsShown=-1;jump(0)};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)jump(+b.dataset.i)};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')jump(cur+1);if(e.key==='ArrowLeft')jump(cur-1)});
+show(0);
+}
+</script>
+</body></html>
